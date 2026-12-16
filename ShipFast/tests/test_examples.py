@@ -88,3 +88,23 @@ def test_date():
 def test_phone_and_weight():
     assert normalize_phone("90-123-45-67") == "+998901234567"
     assert parse_weight("1500g") == 1.5
+    assert parse_weight("1.5") == 1.5
+    assert parse_weight("1,5") == 1.5
+    assert parse_weight("2.25 kg") == 2.25
+    assert parse_weight("0.7KG") == 0.7
+    assert parse_weight("11361g") == 11.361
+    assert parse_weight("-2") == -2.0
+    assert parse_weight("") is None
+    assert parse_weight(None) is None
+    with pytest.raises(ValueError):
+        parse_weight("heavy")
+    with pytest.raises(ValueError):
+        parse_weight("1.5 kilo")
+
+    assert normalize_phone("+998 90 123 45 67") == "+998901234567"
+    assert normalize_phone("8 90 123-45-67") == "+998901234567"
+    assert normalize_phone("(90) 123 4567") == "+998901234567"
+    assert normalize_phone("n/a") is None
+    assert normalize_phone("") is None
+    assert normalize_phone("12345") is None
+    assert normalize_phone("+7 701 123 4567") is None 
