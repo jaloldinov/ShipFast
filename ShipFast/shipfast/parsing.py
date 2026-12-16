@@ -14,7 +14,7 @@ def parse_amount(value) -> Decimal | None:
     if value is None:
         return None
     if isinstance(value, bool):
-        raise ValueError("value is boolian")
+        raise ValueError("value is boolean")
     if isinstance(value, int):
         return Decimal(value).quantize(_CENT)
     if isinstance(value, Decimal):
@@ -102,7 +102,7 @@ def parse_datetime(value) -> dt.datetime | None:
             result = result.astimezone(TASHKENT).replace(tzinfo=None)
         return result
 
-    raise ValueError("bad input datatime")
+    raise ValueError(f"bad datetime: {value!r}")
 
 
 def parse_date(value) -> dt.date | None:
@@ -122,7 +122,7 @@ def parse_date(value) -> dt.date | None:
             return dt.datetime.strptime(s, fmt).date()
         except ValueError:
             continue
-    raise ValueError("bad input datatime")
+    raise ValueError(f"bad date: {value!r}")
 
 
 def parse_weight(value) -> float | None:

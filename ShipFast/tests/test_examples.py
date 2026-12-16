@@ -85,6 +85,6 @@ def test_date():
     with pytest.raises(ValueError):
         parse_date("soon")
 
-# def test_phone_and_weight():
-#     assert normalize_phone("90-123-45-67") == "+998901234567"
-#     assert parse_weight("1500g") == 1.5
+def test_phone_and_weight():
+    assert normalize_phone("90-123-45-67") == "+998901234567"
+    assert parse_weight("1500g") == 1.5
