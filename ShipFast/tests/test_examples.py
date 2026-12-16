@@ -3,6 +3,8 @@ import datetime as dt
 from decimal import Decimal
 
 import pytest
+from shipfast.cleaning import clean_shipments
+import pandas as pd
 
 from shipfast.parsing import normalize_phone, parse_amount, parse_date, parse_datetime, parse_weight
 
@@ -108,3 +110,51 @@ def test_phone_and_weight():
     assert normalize_phone("") is None
     assert normalize_phone("12345") is None
     assert normalize_phone("+7 701 123 4567") is None 
+
+
+#  clean shipment tests
+CARRIERS = [{"code": "SWF", "name": "Swift"}]
+CITIES = {"Tashkent": ["toshkent"], "Bukhara": ["buxoro"]}
+
+
+def make_row(**changes):
+    row = {"shipment_id": "SF-1", "customer_phone": "90 123 45 67", "carrier_code": " swf ",
+           "origin_city": "Toshkent", "dest_city": "BUXORO", "created_at": "2026-11-03 10:00",
+           "promised_date": "", "weight_kg": "1,5", "cost": "100", "currency": " uzs ",
+           "status": " Delivered ", "updated_at": "2026-11-03 10:00:00"}
+    row.update(changes)
+    return row
+
+
+def run(rows):
+    return clean_shipments(pd.DataFrame(rows, dtype=str), CARRIERS, CITIES)
+
+
+def test_clean_row():
+    clean, rejects = run([make_row()])
+    assert len(clean) == 1
+    assert len(rejects) == 0
+    assert clean.iloc[0]["carrier_code"] == "SWF"
+    assert clean.iloc[0]["origin_city"] == "Tashkent"
+    assert clean.iloc[0]["status"] == "delivered"
+
+
+def test_missing_id():
+    clean, rejects = run([make_row(shipment_id="  ")])
+    assert len(clean) == 0
+    assert rejects.iloc[0]["reason"] == "MISSING_ID"
+
+
+def test_latest_version_wins():
+    clean, rejects = run([make_row(status="created", updated_at="2026-11-05 10:00:00"),
+                          make_row(status="delivered", updated_at="2026-11-04 10:00:00")])
+    assert len(clean) == 1
+    assert clean.iloc[0]["status"] == "created"
+
+
+def test_reject_reasons():
+    _, rejects = run([make_row(shipment_id="A", created_at=""),
+                      make_row(shipment_id="B", weight_kg="0"),
+                      make_row(shipment_id="C", cost="-5"),
+                      make_row(shipment_id="D", carrier_code="XXX")])
+    assert list(rejects["reason"]) == ["BAD_DATE", "BAD_WEIGHT", "BAD_COST", "UNKNOWN_CARRIER"]
