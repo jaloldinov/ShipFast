@@ -44,11 +44,46 @@ def test_amount_invalid():
         parse_amount(True)
 
 
-# def test_datetime():
-#     assert parse_datetime("03.11.2026 14:22") == dt.datetime(2026, 11, 3, 14, 22)
-#     assert parse_datetime("2026-11-03T09:22:05Z") == dt.datetime(2026, 11, 3, 14, 22, 5)
-#     assert parse_date("11/05/2026") == dt.date(2026, 11, 5)
+def test_datetime():
+    assert parse_datetime("03.11.2026 14:22") == dt.datetime(2026, 11, 3, 14, 22)
+    assert parse_datetime("2026-11-03T09:22:05Z") == dt.datetime(2026, 11, 3, 14, 22, 5)
+    assert parse_date("11/05/2026") == dt.date(2026, 11, 5)
 
+def test_datetime_formats():
+    assert parse_datetime("2026-11-03 09:22") == dt.datetime(2026, 11, 3, 9, 22)
+    assert parse_datetime("2026-11-03T09:22:05") == dt.datetime(2026, 11, 3, 9, 22, 5)
+    assert parse_datetime("11/05/2026 08:00:01") == dt.datetime(2026, 11, 5, 8, 0, 1)
+    assert parse_datetime("  03.11.2026 14:22  ") == dt.datetime(2026, 11, 3, 14, 22)
+
+
+def test_datetime_timezones():
+    assert parse_datetime("2026-11-03T09:22:05+03:00") == dt.datetime(2026, 11, 3, 11, 22, 5)
+    assert parse_datetime("2026-11-03T09:22:05+05:00") == dt.datetime(2026, 11, 3, 9, 22, 5)
+    assert parse_datetime("2026-11-03T23:30:00Z") == dt.datetime(2026, 11, 4, 4, 30)
+    assert parse_datetime("1795879181") == dt.datetime(2026, 11, 28, 20, 19, 41)
+
+
+def test_datetime_empty_and_invalid():
+    assert parse_datetime(None) is None
+    assert parse_datetime("  ") is None
+    with pytest.raises(ValueError):
+        parse_datetime("31.11.2026 10:00")
+    with pytest.raises(ValueError):
+        parse_datetime("2026-11-03")
+    with pytest.raises(ValueError):
+        parse_datetime("yesterday")
+    with pytest.raises(ValueError):
+        parse_datetime("12345678")
+
+
+def test_date():
+    assert parse_date("2026-12-02") == dt.date(2026, 12, 2)
+    assert parse_date("05.11.2026") == dt.date(2026, 11, 5)
+    assert parse_date("") is None
+    with pytest.raises(ValueError):
+        parse_date("32.11.2026")
+    with pytest.raises(ValueError):
+        parse_date("soon")
 
 # def test_phone_and_weight():
 #     assert normalize_phone("90-123-45-67") == "+998901234567"

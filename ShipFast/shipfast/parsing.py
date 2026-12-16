@@ -63,17 +63,66 @@ def parse_amount(value) -> Decimal | None:
     return -result if negative else result    
 
 
+
+TASHKENT = dt.timezone(dt.timedelta(hours=5))
+
+_DATETIME_FORMATS = [
+    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M",
+
+    "%Y-%m-%d %H:%M:%S%z", "%Y-%m-%d %H:%M%z", "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M%z",
+
+    "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M",
+
+    "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M",
+]
+_DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y", "%m/%d/%Y"]
+
+
 def parse_datetime(value) -> dt.datetime | None:
     """T2. Any supported timestamp 
     -> NAIVE datetime in Tashkent local time (UTC+5). 
     None if empty."""
-    raise NotImplementedError
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("unsupported value")
+    s = value.strip()
+    if s == "":
+        return None
+    
+    if re.fullmatch(r"[0-9]{9,11}", s):
+        return dt.datetime.fromtimestamp(int(s), tz=TASHKENT).replace(tzinfo=None)
+
+    for fmt in _DATETIME_FORMATS:
+        try:
+            result = dt.datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        if result.tzinfo is not None:
+            result = result.astimezone(TASHKENT).replace(tzinfo=None)
+        return result
+
+    raise ValueError("bad input datatime")
 
 
 def parse_date(value) -> dt.date | None:
     """T2. YYYY-MM-DD, DD.MM.YYYY or MM/DD/YYYY 
     -> date. None if empty."""
-    raise NotImplementedError
+
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"unsupported type: {type(value).__name__}")
+    s = value.strip()
+
+    if s == "":
+        return None
+    for fmt in _DATE_FORMATS:
+        try:
+            return dt.datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError("bad input datatime")
 
 
 def parse_weight(value) -> float | None:
