@@ -7,6 +7,9 @@ from shipfast.cleaning import clean_shipments
 import pandas as pd
 
 from shipfast.parsing import normalize_phone, parse_amount, parse_date, parse_datetime, parse_weight
+import datetime as dt
+
+from shipfast.events import read_events
 
 def test_amount():
     assert parse_amount("1 250,50") == Decimal("1250.50")
@@ -158,3 +161,33 @@ def test_reject_reasons():
                       make_row(shipment_id="C", cost="-5"),
                       make_row(shipment_id="D", carrier_code="XXX")])
     assert list(rejects["reason"]) == ["BAD_DATE", "BAD_WEIGHT", "BAD_COST", "UNKNOWN_CARRIER"]
+
+
+# events
+
+def write(folder, name, lines):
+    (folder / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_read_events(tmp_path):
+    write(tmp_path, "2026-11-01.jsonl", [
+        '{"event_id": "E1", "shipment_id": "SF-1", "type": "picked_up", "ts": "2026-11-01T10:00:00+03:00"}',
+        '',
+        '{"event_id": "E2", "shipment_id": "SF-1", "type": "deliv',
+        '[1, 2, 3]',
+        '{"event_id": "E3", "shipment_id": "SF-1", "type": "delivered"}',
+        '{"event_id": "E4", "shipment_id": "", "type": "delivered", "ts": "2026-11-01T10:00:00Z"}',
+        '{"event_id": "E5", "shipment_id": "SF-1", "type": "delivered", "ts": "yesterday"}',
+    ])
+    write(tmp_path, "2026-11-02.jsonl", [
+        '{"event_id": "E1", "shipment_id": "SF-1", "type": "picked_up", "ts": "2026-11-02T10:00:00Z"}',
+        '{"event_id": "E6", "shipment_id": "SF-2", "type": "delivered", "ts": "2026-11-01T05:00:00Z"}',
+    ])
+    write(tmp_path, "notes.txt", ["not an event file"])
+
+    events, stats = read_events(tmp_path)
+
+    assert stats == {"files": 2, "lines": 8, "bad_lines": 5, "duplicates": 1, "events": 2}
+    assert list(events["event_id"]) == ["E6", "E1"]
+    assert events.iloc[0]["ts"] == dt.datetime(2026, 11, 1, 10, 0)
+    assert events.iloc[1]["ts"] == dt.datetime(2026, 11, 1, 12, 0)
