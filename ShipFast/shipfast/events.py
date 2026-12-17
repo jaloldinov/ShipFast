@@ -1,7 +1,5 @@
 """T5–T6: tracking events and delivery metrics."""
 from __future__ import annotations
-from dataclasses import field
-from os import stat
 
 import pandas as pd
 import json
@@ -71,6 +69,42 @@ def read_events(folder) -> tuple[pd.DataFrame, dict]:
     return events, stats
 
 
+METRIC_COLUMNS = ["shipment_id", "delivered_at", "transit_hours", "on_time"]
+
 def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     """T6. One row per clean shipment: shipment_id, delivered_at, transit_hours, on_time."""
-    raise NotImplementedError
+
+    delivered_times = {}
+    for event in events.to_dict("records"):
+        if event["type"] == "delivered":
+            delivered_times.setdefault(event["shipment_id"], []).append(event["ts"])
+
+    rows = []
+    for ship in clean.to_dict("records"):
+        created_at = ship["created_at"]
+        promised_date = ship["promised_date"]
+
+        delivered_at = None
+        if ship["status"] != "cancelled":
+            valid = [ts for ts in delivered_times.get(ship["shipment_id"], []) if ts >= created_at]
+
+            if valid:
+                delivered_at = min(valid)
+
+        transit_hours = None
+        on_time = None
+
+        if delivered_at is not None:
+            transit_hours = round((delivered_at - created_at).total_seconds()/3600, 2)
+            if promised_date is not None:
+                on_time = delivered_at.date() <= promised_date
+        
+        rows.append({
+            "shipment_id": ship["shipment_id"],
+            "delivered_at": delivered_at,
+            "transit_hours": transit_hours,
+            "on_time": on_time,
+        })
+
+    metrics = pd.DataFrame(rows, columns=METRIC_COLUMNS, dtype=object)
+    return metrics.sort_values("shipment_id").reset_index(drop=True)

@@ -191,3 +191,41 @@ def test_read_events(tmp_path):
     assert list(events["event_id"]) == ["E6", "E1"]
     assert events.iloc[0]["ts"] == dt.datetime(2026, 11, 1, 10, 0)
     assert events.iloc[1]["ts"] == dt.datetime(2026, 11, 1, 12, 0)
+
+
+#  metrics
+
+import datetime as dt
+
+import pandas as pd
+
+from shipfast.events import delivery_metrics
+
+
+def test_delivery_metrics():
+    created = dt.datetime(2026, 11, 1, 10, 0)
+    clean = pd.DataFrame([
+        {"shipment_id": "SF-2", "created_at": created, "promised_date": dt.date(2026, 11, 2), "status": "in_transit"},
+        {"shipment_id": "SF-1", "created_at": created, "promised_date": dt.date(2026, 11, 1), "status": "delivered"},
+        {"shipment_id": "SF-3", "created_at": created, "promised_date": dt.date(2026, 11, 5), "status": "cancelled"},
+        {"shipment_id": "SF-4", "created_at": created, "promised_date": None, "status": "delivered"},
+    ])
+    events = pd.DataFrame([
+        {"event_id": "E1", "shipment_id": "SF-1", "type": "delivered", "ts": dt.datetime(2026, 11, 1, 9, 0)},
+        {"event_id": "E2", "shipment_id": "SF-1", "type": "delivered", "ts": dt.datetime(2026, 11, 2, 11, 20)},
+        {"event_id": "E3", "shipment_id": "SF-1", "type": "delivered", "ts": dt.datetime(2026, 11, 3, 8, 0)},
+        {"event_id": "E4", "shipment_id": "SF-2", "type": "delivered", "ts": dt.datetime(2026, 11, 1, 22, 0)},
+        {"event_id": "E5", "shipment_id": "SF-3", "type": "delivered", "ts": dt.datetime(2026, 11, 2, 10, 0)},
+        {"event_id": "E6", "shipment_id": "SF-4", "type": "delivered", "ts": dt.datetime(2026, 11, 1, 12, 0)},
+    ])
+
+    m = delivery_metrics(clean, events)
+    assert list(m["shipment_id"]) == ["SF-1", "SF-2", "SF-3", "SF-4"]
+
+    sf1, sf2, sf3, sf4 = m.iloc[0], m.iloc[1], m.iloc[2], m.iloc[3]
+    assert sf1["delivered_at"] == dt.datetime(2026, 11, 2, 11, 20)
+    assert sf1["transit_hours"] == 25.33
+    assert sf1["on_time"] is False
+    assert sf2["on_time"] is True
+    assert sf3["delivered_at"] is None
+    assert sf4["on_time"] is None
