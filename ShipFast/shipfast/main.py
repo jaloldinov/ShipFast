@@ -10,12 +10,9 @@ import datetime as dt
 import json
 import sys
 from pathlib import Path
-from time import strftime
 
-from _pytest.stash import D
 import pandas as pd
 
-from shipfast import events
 from shipfast.api import ApiClient
 from shipfast.cleaning import clean_shipments, load_reference, read_shipments
 from shipfast.events import delivery_metrics, read_events
@@ -36,7 +33,7 @@ def formatting_value(value, decimals=None) -> str:
         return value.strftime("%Y-%m-%d %H:%M:%S")
     
     if isinstance(value, dt.date):
-        return strftime("%Y-%m-%d")
+        return value.strftime("%Y-%m-%d")
     
     if isinstance(value, float) and pd.isna(value):
         return ""
@@ -83,7 +80,7 @@ def main(argv=None) -> int:
 
     if a.dsn:
         load_shipments(clean, a.dsn)
-        
+
 
     write_csv(clean, out / "clean_shipments.csv", {"weight_kg": 3, "cost": 2})
     write_csv(rejects, out / "rejects.csv", {})
