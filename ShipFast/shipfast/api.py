@@ -2,11 +2,8 @@
 from __future__ import annotations
 
 import datetime as dt
-import re
 import time
 
-from numpy import base_repr, heaviside
-from pandas.core import base
 import requests  # noqa: F401
 
 RETRY_STATUSES = {429, 500, 502, 503, 504}
@@ -65,7 +62,7 @@ class ApiClient:
             d = day - dt.timedelta(days=days_back)
             if d not in self._rate_cache:
                 try:
-                    self._rate_cache[d] = self.get_json("rates", {"date": d.isoformat()})["rates"]
+                    self._rate_cache[d] = self.get_json("/rates", {"date": d.isoformat()})["rates"]
                 except ApiError as er:
                     if er.status != 404:
                         raise
@@ -73,7 +70,6 @@ class ApiClient:
             if self._rate_cache[d] is not None:
                 return self._rate_cache[d]
         raise ApiError(404, f"no rate found for {day} or 7 days before")
-        # raise NotImplementedError
 
     def get_rate(self, day: dt.date, currency: str) -> float:
         """Units of `currency` per 1 USD on `day`. USD is always 1.0 (no request)."""
